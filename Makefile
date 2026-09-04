@@ -139,11 +139,6 @@ CONFIGURE_OPTIONS += --enable-libzmq
 FFMPEG_DEPS += $(PACKAGES)/vulkan-headers.done
 CONFIGURE_OPTIONS += --enable-vulkan
 
-ifdef HAS_PYTHON3
-  FFMPEG_DEPS += $(PACKAGES)/glslang.done
-  CONFIGURE_OPTIONS += --enable-libglslang
-endif
-
 ifneq ($(and $(HAS_MESON),$(HAS_NINJA)),)
   FFMPEG_DEPS += $(PACKAGES)/dav1d.done
   CONFIGURE_OPTIONS += --enable-libdav1d
