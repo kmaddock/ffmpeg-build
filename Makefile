@@ -409,31 +409,35 @@ $(PACKAGES)/zimg.done: $(PACKAGES)/zimg-3.0.6.tar.gz $(PACKAGES)/gettext.done
 
 # --- GPL video libraries ---
 
-$(PACKAGES)/x264-0480cb05.tar.gz: | dirs
-	$(call download_file,https://code.videolan.org/videolan/x264/-/archive/0480cb05/x264-0480cb05.tar.gz,b336cdb04eeca5d15a53db323bc716fd7a1dae7bf19df0a8a41379d2d65e05d0)
+x264_REPO := https://code.videolan.org/videolan/x264.git
+x265_REPO := https://bitbucket.org/multicoreware/x265_git.git
 
-$(PACKAGES)/x264.done: $(PACKAGES)/x264-0480cb05.tar.gz
-	@rm -rf $(PACKAGES)/x264-0480cb05 && mkdir -p $(PACKAGES)/x264-0480cb05
-	@tar -xf $< -C $(PACKAGES)/x264-0480cb05 --strip-components 1 || { rm -f $<; exit 1; }
+$(PACKAGES)/x264.revision $(PACKAGES)/x265.revision: $(PACKAGES)/%.revision: FORCE | dirs
+	@if [ -d "$(PACKAGES)/$*/.git" ]; then \
+		git -C "$(PACKAGES)/$*" fetch origin HEAD && \
+		git -C "$(PACKAGES)/$*" checkout --quiet --detach FETCH_HEAD; \
+	else \
+		git clone "$($*_REPO)" "$(PACKAGES)/$*"; \
+	fi
+	@git -C "$(PACKAGES)/$*" rev-parse HEAD > "$@.tmp"
+	@cmp -s "$@.tmp" "$@" || mv "$@.tmp" "$@"
+	@rm -f "$@.tmp"
+
+$(PACKAGES)/x264.done: $(PACKAGES)/x264.revision
 ifeq ($(UNAME),Linux)
-	cd $(PACKAGES)/x264-0480cb05 && \
+	cd $(PACKAGES)/x264 && \
 		./configure --prefix="$(WORKSPACE)" --enable-static --enable-pic CXXFLAGS="-fPIC $(CXXFLAGS)" && \
 		$(MAKE) -j $(MJOBS) && $(MAKE) install && $(MAKE) install-lib-static
 else
-	cd $(PACKAGES)/x264-0480cb05 && \
+	cd $(PACKAGES)/x264 && \
 		./configure --prefix="$(WORKSPACE)" --enable-static --enable-pic && \
 		$(MAKE) -j $(MJOBS) && $(MAKE) install && $(MAKE) install-lib-static
 endif
-	@echo "0480cb05" > $@
+	@cp $< $@
 
-$(PACKAGES)/x265-8be7dbf.tar.gz: | dirs
-	$(call download_file,https://bitbucket.org/multicoreware/x265_git/get/8be7dbf8159ddfceea4115675a6d48e1611b8baa.tar.gz,9dcb845f22fe75a88707781026fe4f9d170675a5a25bb5a0de9cc66f62a0a465)
-
-$(PACKAGES)/x265.done: $(PACKAGES)/x265-8be7dbf.tar.gz
-	@rm -rf $(PACKAGES)/x265-8be7dbf && mkdir -p $(PACKAGES)/x265-8be7dbf
-	@tar -xf $< -C $(PACKAGES)/x265-8be7dbf --strip-components 1 || { rm -f $<; exit 1; }
-	cd $(PACKAGES)/x265-8be7dbf/build/linux && \
-		rm -rf 8bit 10bit 12bit 2>/dev/null; \
+$(PACKAGES)/x265.done: $(PACKAGES)/x265.revision
+	cd $(PACKAGES)/x265/build/linux && \
+		rm -rf 8bit 10bit 12bit && \
 		mkdir -p 8bit 10bit 12bit && \
 		cd 12bit && \
 		cmake ../../../source -DCMAKE_INSTALL_PREFIX="$(WORKSPACE)" -DENABLE_SHARED=OFF -DBUILD_SHARED_LIBS=OFF \
@@ -462,7 +466,7 @@ $(PACKAGES)/x265.done: $(PACKAGES)/x265-8be7dbf.tar.gz
 ifneq ($(LDEXEFLAGS),)
 	sed -i.backup 's/-lgcc_s/-lgcc_eh/g' "$(WORKSPACE)/lib/pkgconfig/x265.pc"
 endif
-	@echo "8be7dbf" > $@
+	@cp $< $@
 
 $(PACKAGES)/xvidcore-1.3.7.tar.gz: | dirs
 	$(call download_file,https://downloads.xvid.com/downloads/xvidcore-1.3.7.tar.gz,abbdcbd39555691dd1c9b4d08f0a031376a3b211652c0d8b3b8aa9be1303ce2d)
